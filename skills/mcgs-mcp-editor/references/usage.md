@@ -121,9 +121,17 @@ Python API 同样可用：`mcp_tool.inspect(path)`、`mcp_tool.patch(source, out
 
 ## 变量和设备通道请求
 
-`input_binding` 只修改画面控件的既有变量引用；`new_windows` 只复制窗口。两者都不会创建 `System` 表中 `strName=ObjData` 记录内的变量或注册设备通道。CLI 当前没有新变量或设备通道创建入口，不要在清单中加入自造的通道字段并认为工具会处理。
+`input_binding` 只修改画面控件的既有变量引用；`new_windows` 只复制窗口。两者都不会创建 `System` 表中 `strName=ObjData` 记录内的变量或注册设备通道。`mcp_tool.py inspect` 在存在 `WndDevice` / `System.ObjData` 时会附带只读摘要，但 CLI 当前没有向 `.MCP` 写入新变量或设备通道的接口，不要在清单中加入自造的通道字段并认为工具会处理。
 
-涉及新地址、通道别名、设备绑定或从模板搭建工程时，先读 [通道加载与验证边界](device-channels.md)。字节新增通道曾在数据库回读正常后被宿主静默丢弃并在保存时删除；新增地址使用宿主原生流程。现有地址库内改别名、换绑定仍属待验实验，不能因为早期克隆报告成功就免除保存重开及 CSV 复验。
+涉及新地址、通道别名、设备绑定或从模板搭建工程时，先读 [通道加载与验证边界](device-channels.md)。字节新增通道曾在数据库回读正常后被宿主静默丢弃并在保存时删除；新增或批量配置通道应使用宿主原生流程或「设备信息导入」CSV。针对 `ModbusRTU_串口` (7.101) 原生导出 CSV，可使用 `channel_csv_tool.py`：
+
+```powershell
+python skills/mcgs-mcp-editor/scripts/channel_csv_tool.py inspect D:/Experiments/ModbusRTU_串口.csv --require-7101
+python skills/mcgs-mcp-editor/scripts/channel_csv_tool.py generate --seed D:/Experiments/ModbusRTU_串口.csv --spec D:/Experiments/points.csv --output D:/Experiments/import_4x.csv
+python skills/mcgs-mcp-editor/scripts/channel_csv_tool.py verify D:/Experiments/reexport.csv --spec D:/Experiments/points.csv --seed D:/Experiments/ModbusRTU_串口.csv
+```
+
+现有地址库内改别名、换绑定以及导入后的通道仍须经宿主保存关闭重开并重导 CSV 用 `verify` 复验。
 
 ## 发布范围
 

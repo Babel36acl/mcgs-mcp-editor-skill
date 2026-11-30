@@ -16,6 +16,42 @@ def snapshot(path):
     return {name:db.parse_table(name) for name in db.catalog if not name.startswith('MSys')}
 
 
+def inspect_devices_and_variables(tables):
+    """Read-only summary of WndDevice rows and System.ObjData header when present."""
+    import struct
+    devices = []
+    wnd_device = tables.get('WndDevice')
+    if wnd_device:
+        ids = wnd_device.get('iWndDevID', [])
+        names = wnd_device.get('strWndDevName', [])
+        blobs = wnd_device.get('lbObjects', [])
+        for idx, dev_id in enumerate(ids):
+            blob = bytes(blobs[idx] or b'') if idx < len(blobs) else b''
+            strings = [s['text'] for s in scan_unicode_strings(blob)] if blob else []
+            devices.append(dict(
+                id=dev_id,
+                name=names[idx] if idx < len(names) else '',
+                size=len(blob),
+                sha256=digest(blob) if blob else None,
+                strings=strings,
+            ))
+
+    variables = None
+    system = tables.get('System')
+    if system and 'strName' in system and 'lbContext' in system:
+        names = system['strName']
+        if 'ObjData' in names:
+            blob = bytes(system['lbContext'][names.index('ObjData')] or b'')
+            header_count = None
+            if len(blob) >= 12 and blob[:4] == b'\x00\x00\x40\x41':
+                declared_len, count = struct.unpack_from('<II', blob, 4)
+                if declared_len == len(blob) - 8:
+                    header_count = count
+            variables = dict(size=len(blob), sha256=digest(blob), header_count=header_count)
+
+    return devices, variables
+
+
 def inspect(path, reference_profile=None):
     raw = path.read_bytes()
     tables = snapshot(path)
@@ -42,10 +78,16 @@ def inspect(path, reference_profile=None):
                    records_in_parsed_windows=sum(kinds.values()),kind_counts=dict(sorted(kinds.items())))
     from reference_check import check_references
     references = check_references(windows, parsed_windows, digest(raw), reference_profile)
-    return dict(source=str(path.resolve()),sha256=digest(raw),windows=result,
-                complete=parsed_count==len(result),summary=summary,
-                references=references,
-                scope='Top-level record framing; string scans are discovery, not nested serializers')
+    report = dict(source=str(path.resolve()),sha256=digest(raw),windows=result,
+                  complete=parsed_count==len(result),summary=summary,
+                  references=references,
+                  scope='Top-level record framing; string scans are discovery, not nested serializers')
+    devices, variables = inspect_devices_and_variables(tables)
+    if devices:
+        report['devices'] = devices
+    if variables is not None:
+        report['variables'] = variables
+    return report
 
 
 def plan_window(table, spec):

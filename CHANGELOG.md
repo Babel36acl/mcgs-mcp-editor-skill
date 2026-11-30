@@ -2,6 +2,14 @@
 
 本项目的版本线跟随**已查证的格式事实与门禁**，不跟随功能数量。每条变更注明证据层级；未验证的内容不进 `已支持`。
 
+## 0.5.5 — 2026-11-30
+
+### 工具与文档
+- 新增 `skills/mcgs-mcp-editor/scripts/channel_csv_tool.py`：提供 `ModbusRTU_串口`（7.101）原生 GBK 通道 CSV 的 `inspect` / `generate` / `verify` 工具，支持从仅含 8 条默认 1 区通道的新建子设备原生导出直接生成 4 区保持寄存器（4WUB/4DUB）导入 CSV，并执行跨宽度地址重叠与元数据校验。
+- `mcp_tool.py inspect` 在存在 `WndDevice` / `System.ObjData` 表时补充只读设备列表与变量头摘要。
+- `references/device-channels.md`、`references/usage.md`、`SKILL.md` 与 `README.md` 补充 11 列 CSV 规范与默认 1 区轮询清理说明。
+- 新增 `tests/test_channel_csv.py` 与 `tests/test_inspect.py` 合成测试，CI 增加 `channel_csv_tool.py --help` 冒烟检查。
+
 ## 0.5.4 — 2026-11-13
 
 ### 逆向可行性实测

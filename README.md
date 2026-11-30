@@ -212,6 +212,14 @@ Copy-Item -Recurse skills/mcgs-mcp-editor "$HOME/.agents/skills/"
 | `inspect` | **仅标准库** | 解码 21 种指令、校验记录帧/跳转边界/控制流栈类型，列出对象读写引用；拒绝未知指令与非零头部 |
 | `simulate` | 厂商 `script.dll` | 用原解释器在内存字典上执行，不连接 HMI/设备 |
 
+### `channel_csv_tool.py`
+
+| 子命令 | 关键参数 | 依赖 | 行为 |
+| --- | --- | --- | --- |
+| `inspect` | `csv [--require-7101]` | 仅标准库 | 检查 GBK/CRLF、`ModbusRTU_串口` 7.101 元数据、11 列表头、默认 1 区通道、重名及跨宽度地址重叠 |
+| `generate` | `--seed seed.csv --spec points.csv_or_json --output out.csv` | 仅标准库 | 保留目标子设备 4 行元数据生成 4 区保持寄存器导入 CSV（支持仅含默认 1 区通道的空设备种子），写入后立即自检 |
+| `verify` | `export.csv --spec points.csv_or_json [--seed seed.csv]` | 仅标准库 | 核对宿主保存重开并重导出的 CSV 与点表及种子元数据逐项一致 |
+
 ### 受限 BASIC 子集
 
 支持：数值变量、int32 常量、加法、多语句、嵌套 `If/Else/EndIf`（≤8 层）、六种比较（`= <> < > <= >=`），源码 ≤128 非空行，字节码 13–4096 B。

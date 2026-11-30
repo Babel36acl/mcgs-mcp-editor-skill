@@ -30,6 +30,7 @@ jobs:
           python skills/mcgs-mcp-editor/scripts/mcp_tool.py --help
           python skills/mcgs-mcp-editor/scripts/script_tool.py --help
           python skills/mcgs-mcp-editor/scripts/script_tool.py inspect --help
+          python skills/mcgs-mcp-editor/scripts/channel_csv_tool.py --help
       - name: Reject vendor binaries and real projects in the tree
         shell: pwsh
         run: |
