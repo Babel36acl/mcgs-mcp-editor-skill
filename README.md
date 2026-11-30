@@ -216,9 +216,9 @@ Copy-Item -Recurse skills/mcgs-mcp-editor "$HOME/.agents/skills/"
 
 | 子命令 | 关键参数 | 依赖 | 行为 |
 | --- | --- | --- | --- |
-| `inspect` | `csv [--require-7101]` | 仅标准库 | 检查 GBK/CRLF、`ModbusRTU_串口` 7.101 元数据、11 列表头、默认 1 区通道、重名及跨宽度地址重叠 |
-| `generate` | `--seed seed.csv --spec points.csv_or_json --output out.csv` | 仅标准库 | 保留目标子设备 4 行元数据生成 4 区保持寄存器导入 CSV（支持仅含默认 1 区通道的空设备种子），写入后立即自检 |
-| `verify` | `export.csv --spec points.csv_or_json [--seed seed.csv]` | 仅标准库 | 核对宿主保存重开并重导出的 CSV 与点表及种子元数据逐项一致 |
+| `inspect` | `csv [--require-7101] [--max-reg-block 125] [--max-gap 0]` | 仅标准库 | 检查 GBK/CRLF、`ModbusRTU_串口` 7.101 元数据、11 列表头、默认 1 区通道、重名、按区跨宽度地址重叠及按区分块轮询摘要（`poll_blocks`） |
+| `generate` | `--seed seed.csv --spec points.csv_or_json --output out.csv [--areas 0,4]` | 仅标准库 | 支持 UTF-8/GBK 点表与中文/大小写变量名，保留目标子设备 4 行元数据生成 0/1/3/4 区导入 CSV（支持仅含默认 1 区通道的空设备种子），写入后立即自检 |
+| `verify` | `export.csv --spec points.csv_or_json [--seed seed.csv] [--areas 0,4]` | 仅标准库 | 核对宿主保存重开并重导出的 CSV 与点表及种子元数据逐项一致 |
 
 ### 受限 BASIC 子集
 

@@ -127,11 +127,11 @@ Python API 同样可用：`mcp_tool.inspect(path)`、`mcp_tool.patch(source, out
 
 ```powershell
 python skills/mcgs-mcp-editor/scripts/channel_csv_tool.py inspect D:/Experiments/ModbusRTU_串口.csv --require-7101
-python skills/mcgs-mcp-editor/scripts/channel_csv_tool.py generate --seed D:/Experiments/ModbusRTU_串口.csv --spec D:/Experiments/points.csv --output D:/Experiments/import_4x.csv
-python skills/mcgs-mcp-editor/scripts/channel_csv_tool.py verify D:/Experiments/reexport.csv --spec D:/Experiments/points.csv --seed D:/Experiments/ModbusRTU_串口.csv
+python skills/mcgs-mcp-editor/scripts/channel_csv_tool.py generate --seed D:/Experiments/ModbusRTU_串口.csv --spec D:/Experiments/points.csv --output D:/Experiments/import.csv --areas 4
+python skills/mcgs-mcp-editor/scripts/channel_csv_tool.py verify D:/Experiments/reexport.csv --spec D:/Experiments/points.csv --seed D:/Experiments/ModbusRTU_串口.csv --areas 4
 ```
 
-现有地址库内改别名、换绑定以及导入后的通道仍须经宿主保存关闭重开并重导 CSV 用 `verify` 复验。
+`channel_csv_tool.py` 支持 0/1/3/4 区、UTF-8/GBK 点表及中文/大小写变量名，并在 `inspect` 输出按区分块轮询统计（`poll_blocks`）与 0/1/3 区功能码提示（`area_notes`）。现有地址库内改别名、换绑定以及导入后的通道仍须经宿主保存关闭重开并重导 CSV 用 `verify` 复验。
 
 ## 发布范围
 
