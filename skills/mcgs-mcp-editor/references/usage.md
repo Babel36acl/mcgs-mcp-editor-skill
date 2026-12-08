@@ -106,6 +106,7 @@ Python 调用入口为 `bytecode_inspect.inspect_program(code: bytes)`，返回�
 | rectangle | `offset`, `expected` 原 `[l,t,r,b]`, `value` 新矩形 |
 | horizontal_move | 仅样本限定的 5004/5006：`offset=12`, `expected` 原 `[l,t,r,b]`, `dx` 有符号整数；不接受 value/dy 等其他字段 |
 | input_binding | `offset`, `expected` 原变量名, `value` 新变量名；另给 `id_offset`, `expected_id`, `value_id` 同步绑定对象 ID |
+| input_bind_empty | 仅未绑定输入框：`value_id` 变量 ID、`value_type` 类型码、`value_name` 变量名；偏移由严格解码得出，不接受 offset |
 | input_range | `offset`, `expected` 原 `[max,min]`, `value` 新范围 |
 | event | `offset` 源码字符串位置, `expected` 原源码, `expected_code_sha256` 原字节数组哈希, `program_file` 相对本清单的生成报告路径 |
 
@@ -121,7 +122,7 @@ Python API 同样可用：`mcp_tool.inspect(path)`、`mcp_tool.patch(source, out
 
 ## 变量和设备通道请求
 
-`input_binding` 只修改画面控件的既有变量引用；`new_windows` 只复制窗口。两者都不会创建 `System` 表中 `strName=ObjData` 记录内的变量或注册设备通道。`mcp_tool.py inspect` 在存在 `WndDevice` / `System.ObjData` 时会附带只读摘要，但 CLI 当前没有向 `.MCP` 写入新变量或设备通道的接口，不要在清单中加入自造的通道字段并认为工具会处理。
+`input_binding` 只修改画面控件的既有变量引用；`new_windows` 只复制窗口。两者都不会创建 `System` 表中 `strName=ObjData` 记录内的变量或注册设备通道。`input_bind_empty` 只在严格解码出的未绑定前像上生效，其中 `m_dwNameId`/`m_dwType` 的解释、`m_baStream` 内两处 dword 与 `sub.m_dw04` 的语义未证，全部按唯一宿主样本复制。`mcp_tool.py inspect` 在存在 `WndDevice` / `System.ObjData` 时会附带只读摘要，但 CLI 当前没有向 `.MCP` 写入新变量或设备通道的接口，不要在清单中加入自造的通道字段并认为工具会处理。
 
 涉及新地址、通道别名、设备绑定或从模板搭建工程时，先读 [通道加载与验证边界](device-channels.md)。字节新增通道曾在数据库回读正常后被宿主静默丢弃并在保存时删除；新增或批量配置通道应使用宿主原生流程或「设备信息导入」CSV。针对 `ModbusRTU_串口` (7.101) 原生导出 CSV，可使用 `channel_csv_tool.py`：
 

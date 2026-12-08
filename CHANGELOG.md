@@ -2,6 +2,15 @@
 
 本项目的版本线跟随**已查证的格式事实与门禁**，不跟随功能数量。每条变更注明证据层级；未验证的内容不进 `已支持`。
 
+## 0.6.0 — 2026-12-08
+
+### 0x5025 严格解码器与空输入框绑定
+- 新增 `skills/mcgs-mcp-editor/scripts/cdrawedit.py`：CDrawEdit（0x5025）payload 的严格解码器，按宿主写入顺序（基块 → 标量块/单元格数组 → 子对象/位图/CSpaceHolder）逐字段解码，字段可按成员名查 `(offset, width, value)`；解不尽或结构不符即抛 `DecodeError` 并带偏移。未含原取证脚本的 trace 关联。
+- `control_patch.py` 新增编辑类型 `input_bind_empty`（仅 0x5025）：先严格解码，逐项核对未绑定前像（`m_dwNameId=0xFFFFFFFF`、`m_dwType=0`、`m_strName=""`、`sub.m_dw04=0xFFFFFFFF`、`sub.m_dw10=2`、`m_baStream` 内 +26=-1/+50=2），不符即拒绝且不写；写入按解码出的成员偏移，重编码后再次严格解码并逐成员比对后像。`input_binding` 行为不变。
+- `kind_registry`：登记 `input_bind_empty` 门禁（仅 0x5025）。
+- 证据层级：**只有一个宿主前后像样本**（375→385 B，偏移 198/202/206/329/353 与 `m_baStream` 内两处）。`m_dwNameId` 的"变量表索引"、`m_dwType` 的类型码、`m_baStream` 内两处 dword 与 `sub.m_dw04` 的语义均 UNVERIFIED，按样本原样复制。
+- 测试：`tests/test_cdrawedit.py` 用环境变量 `MCGS_5025_SAMPLES` / `MCGS_5025_BINS` 指向本地样本（缺省不存在则 skip），覆盖全部 0x5025 样本严格解完、`mcp_base_41` + `input_bind_empty(12,1,"冲刀B时间")` 与宿主 `mcp_import_41` 逐字节相等、以及各类前像不符的拒绝路径。
+
 ## 0.5.6 — 2026-11-30
 
 ### 通道 CSV 工具增强

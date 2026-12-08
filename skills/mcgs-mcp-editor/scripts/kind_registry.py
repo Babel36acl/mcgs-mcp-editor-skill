@@ -21,6 +21,9 @@ Policy (fail-closed):
 - horizontal_move: only 0x5004/0x5006; shape_geometry additionally pins a
   specimen fingerprint and refuses changed style, name, size or vertical position.
 - input_binding / input_range: 0x5025 only (binding ID + [max,min] proven).
+- input_bind_empty: 0x5025 only, and only on the strict-decoded unbound
+  preimage; one native before/after pair backs it (two member semantics and
+  the two m_baStream inner dwords remain unverified).
 - event (source + compiled array): 0x5027 only (nested length behavior proven).
 Unknown kinds are always rejected; offsets still come from the profile,
 never inferred here.
@@ -108,6 +111,9 @@ def check_patchable(kind, edits):
         elif etype in ('input_binding', 'input_range'):
             if kind not in INPUT_KINDS:
                 raise ValueError('%s is only proven for numeric input 0x5025' % etype)
+        elif etype == 'input_bind_empty':
+            if kind not in INPUT_KINDS:
+                raise ValueError('input_bind_empty is only proven for numeric input 0x5025')
         elif etype == 'event':
             if kind not in BUTTON_KINDS:
                 raise ValueError('event edit is only proven for standard button 0x5027')

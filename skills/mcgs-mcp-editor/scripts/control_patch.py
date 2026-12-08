@@ -2,6 +2,7 @@
 import hashlib
 import math
 import struct
+import cdrawedit
 from mfc_archive import read_string, ArchiveError
 
 
@@ -18,9 +19,106 @@ def unicode_string(text):
     return b'\xff\xfe\xff'+count+encoded
 
 
+# Single native before/after pair (one host rebind of an empty 0x5025 input).
+# Only these members change; 0x76-class flags do not.  The four dwords marked
+# UNVERIFIED in cdrawedit.py are copied verbatim from that sample.
+BIND_EMPTY_PREIMAGE = {
+    'm_dwNameId': 0xFFFFFFFF,
+    'm_dwType': 0,
+    'm_strName': '',
+    'sub.m_dw04': 0xFFFFFFFF,
+    'sub.m_dw10': 2,
+}
+
+
+def _member_values(decoded):
+    return {f['member']: f['value'] for f in decoded.fields}
+
+
+def bind_empty_payload(payload, edit):
+    """Bind an unbound 0x5025 numeric input to an existing variable.
+
+    The preimage is checked member by member; nothing is written unless every
+    check passes, and the result is re-decoded and diffed against the expected
+    postimage before it is returned.
+    """
+    value_id = edit.get('value_id')
+    value_type = edit.get('value_type')
+    value_name = edit.get('value_name')
+    if type(value_id) is not int or not 0 < value_id < 2**31:
+        raise ArchiveError('value_id must be a positive int32 variable ID')
+    if type(value_type) is not int or not 0 <= value_type < 2**32:
+        raise ArchiveError('value_type must be an unsigned 32-bit type code')
+    if not isinstance(value_name, str) or not value_name:
+        raise ArchiveError('value_name must be a non-empty string')
+    try:
+        before = cdrawedit.decode_payload(payload)
+    except cdrawedit.DecodeError as exc:
+        raise ArchiveError('0x5025 strict decode failed: %s' % exc) from exc
+    vals = _member_values(before)
+    for member, expected in BIND_EMPTY_PREIMAGE.items():
+        if member not in vals:
+            raise ArchiveError('%s is absent from this 0x5025 layout' % member)
+        if vals[member] != expected:
+            raise ArchiveError('%s preimage is not the unbound value' % member)
+    stream_off, stream_width, _ = before.at('m_baStream')
+    if stream_width < 54:
+        raise ArchiveError('m_baStream too short for the unbound preimage')
+    for inner, expected, _new in cdrawedit.STREAM_CLEARED:
+        actual = struct.unpack_from('<i', payload, stream_off+inner)[0]
+        if actual != expected:
+            raise ArchiveError('m_baStream+%d preimage is not %d' % (inner, expected))
+    name_off, name_width, _ = before.at('m_strName')
+    postimage = {
+        'm_dwNameId': value_id,
+        'm_dwType': value_type,
+        'm_strName': value_name,
+        'sub.m_dw04': 0,
+        'sub.m_dw10': 0,
+    }
+    replacements = []
+    for member in ('sub.m_dw04', 'sub.m_dw10', 'm_dwType', 'm_dwNameId'):
+        off, width, _ = before.at(member)
+        replacements.append((off, off+width, struct.pack('<I', postimage[member])))
+    replacements.append((name_off, name_off+name_width, unicode_string(value_name)))
+    for inner, _expected, new in cdrawedit.STREAM_CLEARED:
+        off = stream_off+inner
+        replacements.append((off, off+4, struct.pack('<i', new)))
+    result = payload
+    for start, stop, new in sorted(replacements, reverse=True):
+        result = result[:start]+new+result[stop:]
+    try:
+        after = cdrawedit.decode_payload(result)
+    except cdrawedit.DecodeError as exc:
+        raise ArchiveError('patched 0x5025 failed strict re-decode: %s' % exc) from exc
+    after_vals = _member_values(after)
+    for member, expected in postimage.items():
+        if after_vals.get(member) != expected:
+            raise ArchiveError('postimage mismatch on %s' % member)
+    for inner, _expected, new in cdrawedit.STREAM_CLEARED:
+        actual = struct.unpack_from('<i', result, stream_off+inner)[0]
+        if actual != new:
+            raise ArchiveError('m_baStream+%d postimage is not %d' % (inner, new))
+    if after.at('m_strName')[1] != len(unicode_string(value_name)):
+        raise ArchiveError('m_strName width does not match the new name')
+    changed = set(postimage)|{'m_baStream'}
+    for f in before.fields:
+        if f['member'] in changed:
+            continue
+        g = after.by_member.get(f['member'])
+        if g is None or (g['width'], g['value']) != (f['width'], f['value']):
+            raise ArchiveError('member %s changed unexpectedly' % f['member'])
+    return result
+
+
 def patch_payload(payload, profile):
     if digest(payload) != profile['sha256'].lower():
         raise ArchiveError('Control payload differs from the inspected profile')
+    edits = profile['edits']
+    if any(e['type'] == 'input_bind_empty' for e in edits):
+        if len(edits) != 1 or profile.get('nested_counts'):
+            raise ArchiveError('input_bind_empty cannot be combined with other edits')
+        return bind_empty_payload(payload, edits[0])
     replacements = []
     for edit in profile['edits']:
         offset = edit['offset']

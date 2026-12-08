@@ -83,6 +83,8 @@ CArchive Unicode 标记为 `FF FE FF`，后面是字符数量：通常 u8，255 
 
 该输入框在绑定名称起点前 8 字节另存 u32 绑定对象 ID。只改名称时，原实验由宿主编译更新该 ID；保存重开验收后的差异发现并确认了此字段。公开工具的 `input_binding` 同时修改名称和已查证的 ID，输出与宿主验收后的 payload 一致。ID 与 ObjData 存储索引的关系需逐项目验证，不能从名称排序推算。
 
+`input_bind_empty` 把**未绑定**输入框绑定到既有变量：先用 `cdrawedit.py` 严格解码（必须恰好消耗全部 payload 字节），再逐项核对未绑定前像（`m_dwNameId=0xFFFFFFFF`、`m_dwType=0`、`m_strName=""`、`sub.m_dw04=0xFFFFFFFF`、`sub.m_dw10=2`，以及 `m_baStream` 内 +26=-1、+50=2），不符即拒绝。通过后按解码出的成员偏移写入变量 ID、类型码、变量名，并把上述四个 dword 清零，重编码后再次严格解码、逐成员比对。证据只有一个宿主前后像样本（375→385 B），`m_dwNameId` 的“变量表索引”解释、`m_dwType` 的类型码解释、`m_baStream` 内两处 dword 与 `sub.m_dw04` 的语义均 UNVERIFIED，按样本原样复制。
+
 按钮 caption 中 `U+0007` 前缀可表示多语言引用；普通可打印字符串扫描会跳过它，必须用精确偏移 `read_string`。文字、背景图、字体的缓存及原生成员可能出现多份。不要把命中的字符串都视作独立字段。
 
 ## 按钮源码和字节码
