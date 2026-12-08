@@ -19,15 +19,23 @@ def unicode_string(text):
     return b'\xff\xfe\xff'+count+encoded
 
 
-# Single native before/after pair (one host rebind of an empty 0x5025 input).
-# Only these members change; 0x76-class flags do not.  The four dwords marked
-# UNVERIFIED in cdrawedit.py are copied verbatim from that sample.
+# Native before/after pairs, one per variable type code, from two host
+# rebinds of an empty 0x5025 input: type 1 from 12-07 (#41), type 2 from
+# 12-08 (#40).  The unbound preimage is the same in both; the postimage
+# differs.  The 0x76-class flag bytes are untouched (the host sets 0x0004
+# there on any selection, not on binding).  Fields marked UNVERIFIED in
+# cdrawedit.py are copied verbatim from these samples.
 BIND_EMPTY_PREIMAGE = {
     'm_dwNameId': 0xFFFFFFFF,
     'm_dwType': 0,
     'm_strName': '',
     'sub.m_dw04': 0xFFFFFFFF,
+    'sub.m_dw0c': 1,
     'sub.m_dw10': 2,
+}
+BIND_EMPTY_POSTIMAGE = {
+    1: {'sub.m_dw04': 0, 'sub.m_dw0c': 1, 'sub.m_dw10': 0},
+    2: {'sub.m_dw04': 0xFFFFFFFF, 'sub.m_dw0c': 0, 'sub.m_dw10': 0xFFFFFFFF},
 }
 
 
@@ -37,6 +45,10 @@ def _member_values(decoded):
 
 def bind_empty_payload(payload, edit):
     """Bind an unbound 0x5025 numeric input to an existing variable.
+
+    The postimage depends on the variable type code: type 1 and type 2 come
+    from two different native before/after pairs.  Any other type is refused,
+    since no sample shows what the host writes there.
 
     The preimage is checked member by member; nothing is written unless every
     check passes, and the result is re-decoded and diffed against the expected
@@ -49,8 +61,12 @@ def bind_empty_payload(payload, edit):
         raise ArchiveError('value_id must be a positive int32 variable ID')
     if type(value_type) is not int or not 0 <= value_type < 2**32:
         raise ArchiveError('value_type must be an unsigned 32-bit type code')
+    if value_type not in BIND_EMPTY_POSTIMAGE:
+        raise ArchiveError('value_type %d has no native binding sample; '
+                           'only type 1 and type 2 are supported' % value_type)
     if not isinstance(value_name, str) or not value_name:
         raise ArchiveError('value_name must be a non-empty string')
+    stream_rules = cdrawedit.STREAM_BINDING[value_type]
     try:
         before = cdrawedit.decode_payload(payload)
     except cdrawedit.DecodeError as exc:
@@ -64,24 +80,26 @@ def bind_empty_payload(payload, edit):
     stream_off, stream_width, _ = before.at('m_baStream')
     if stream_width < 54:
         raise ArchiveError('m_baStream too short for the unbound preimage')
-    for inner, expected, _new in cdrawedit.STREAM_CLEARED:
+    for inner, expected, _new in stream_rules:
         actual = struct.unpack_from('<i', payload, stream_off+inner)[0]
         if actual != expected:
             raise ArchiveError('m_baStream+%d preimage is not %d' % (inner, expected))
     name_off, name_width, _ = before.at('m_strName')
+    tail = BIND_EMPTY_POSTIMAGE[value_type]
     postimage = {
         'm_dwNameId': value_id,
         'm_dwType': value_type,
         'm_strName': value_name,
-        'sub.m_dw04': 0,
-        'sub.m_dw10': 0,
+        'sub.m_dw04': tail['sub.m_dw04'],
+        'sub.m_dw0c': tail['sub.m_dw0c'],
+        'sub.m_dw10': tail['sub.m_dw10'],
     }
     replacements = []
-    for member in ('sub.m_dw04', 'sub.m_dw10', 'm_dwType', 'm_dwNameId'):
+    for member in ('sub.m_dw04', 'sub.m_dw0c', 'sub.m_dw10', 'm_dwType', 'm_dwNameId'):
         off, width, _ = before.at(member)
         replacements.append((off, off+width, struct.pack('<I', postimage[member])))
     replacements.append((name_off, name_off+name_width, unicode_string(value_name)))
-    for inner, _expected, new in cdrawedit.STREAM_CLEARED:
+    for inner, _expected, new in stream_rules:
         off = stream_off+inner
         replacements.append((off, off+4, struct.pack('<i', new)))
     result = payload
@@ -95,7 +113,7 @@ def bind_empty_payload(payload, edit):
     for member, expected in postimage.items():
         if after_vals.get(member) != expected:
             raise ArchiveError('postimage mismatch on %s' % member)
-    for inner, _expected, new in cdrawedit.STREAM_CLEARED:
+    for inner, _expected, new in stream_rules:
         actual = struct.unpack_from('<i', result, stream_off+inner)[0]
         if actual != new:
             raise ArchiveError('m_baStream+%d postimage is not %d' % (inner, new))

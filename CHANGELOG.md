@@ -8,8 +8,14 @@
 - 新增 `skills/mcgs-mcp-editor/scripts/cdrawedit.py`：CDrawEdit（0x5025）payload 的严格解码器，按宿主写入顺序（基块 → 标量块/单元格数组 → 子对象/位图/CSpaceHolder）逐字段解码，字段可按成员名查 `(offset, width, value)`；解不尽或结构不符即抛 `DecodeError` 并带偏移。未含原取证脚本的 trace 关联。
 - `control_patch.py` 新增编辑类型 `input_bind_empty`（仅 0x5025）：先严格解码，逐项核对未绑定前像（`m_dwNameId=0xFFFFFFFF`、`m_dwType=0`、`m_strName=""`、`sub.m_dw04=0xFFFFFFFF`、`sub.m_dw10=2`、`m_baStream` 内 +26=-1/+50=2），不符即拒绝且不写；写入按解码出的成员偏移，重编码后再次严格解码并逐成员比对后像。`input_binding` 行为不变。
 - `kind_registry`：登记 `input_bind_empty` 门禁（仅 0x5025）。
-- 证据层级：**只有一个宿主前后像样本**（375→385 B，偏移 198/202/206/329/353 与 `m_baStream` 内两处）。`m_dwNameId` 的"变量表索引"、`m_dwType` 的类型码、`m_baStream` 内两处 dword 与 `sub.m_dw04` 的语义均 UNVERIFIED，按样本原样复制。
+- 证据层级：**当初只有一个宿主前后像样本**（375→385 B，偏移 198/202/206/329/353 与 `m_baStream` 内两处）。`m_dwNameId` 的"变量表索引"、`m_dwType` 的类型码、`m_baStream` 内两处 dword 与 `sub.m_dw04` 的语义均 UNVERIFIED，按样本原样复制。（12-08 起另有类型 2 样本，见下一小节。）
 - 测试：`tests/test_cdrawedit.py` 用环境变量 `MCGS_5025_SAMPLES` / `MCGS_5025_BINS` 指向本地样本（缺省不存在则 skip），覆盖全部 0x5025 样本严格解完、`mcp_base_41` + `input_bind_empty(12,1,"冲刀B时间")` 与宿主 `mcp_import_41` 逐字节相等、以及各类前像不符的拒绝路径。
+
+### 空输入框绑定按变量类型取后像
+- `input_bind_empty` 的后像改为按 `value_type` 选择：类型 1 沿用 12-07 的 #41 样本，类型 2 用 12-08 的 #40 样本（`m_baStream` +46 1→0、+50 2→-1，`sub.m_dw0c` 1→0，`sub.m_dw04`/`sub.m_dw10` 保持 `0xFFFFFFFF`）。两个样本的前像相同，其余类型码没有任何宿主样本，直接拒绝。
+- `cdrawedit.STREAM_CLEARED` 改为按类型分组的 `STREAM_BINDING`；`control_patch` 前像新增 `sub.m_dw0c=1` 校验，后像表 `BIND_EMPTY_POSTIMAGE` 按类型给出 `sub.m_dw04`/`sub.m_dw0c`/`sub.m_dw10`。
+- @76 的 `0x0004` 位是宿主选中标志（同次保存里未绑定的 #24/#28 也由 4 变 0），不参与绑定，工具保持前像值。
+- 测试：`tests/test_cdrawedit.py` 新增 `BindEmptyType2Tests`，用 `MCGS_5025_TYPE2_DIR`（缺省 `step-bind21/evidence`）下 `host_1408_b86f9021.MCP` 的 #40 前像与 `host_1539_fe690700.MCP` 的 #40 后像比对，除 @76 外逐字节相等并断言 `@76` 只差 `0x0004` 位；原有类型 1 逐字节用例不变。
 
 ## 0.5.6 — 2026-11-30
 

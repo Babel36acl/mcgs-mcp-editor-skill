@@ -25,6 +25,20 @@ BINS = Path(os.environ.get('MCGS_5025_BINS', SAMPLES.parent.parent / 'work'))
 BASE_41 = BINS / 'mcp_base_41.bin'
 IMPORT_41 = BINS / 'mcp_import_41.bin'
 
+# Second native pair (type 2): host_1408 holds the unbound #40, host_1539 the
+# same project after the host bound 液压B时间 (ID 245, type 2) and saved.
+DEFAULT_TYPE2_DIR = Path('C:/Users/A1165/Documents/works/交接/hmi-audit-2026-12-05/'
+                         'step-bind21/evidence')
+TYPE2_DIR = Path(os.environ.get('MCGS_5025_TYPE2_DIR', DEFAULT_TYPE2_DIR))
+TYPE2_PRE = TYPE2_DIR / 'host_1408_b86f9021.MCP'
+TYPE2_POST = TYPE2_DIR / 'host_1539_fe690700.MCP'
+WINDOW = 3
+RECORD = 40
+# The host also sets 0x0004 in the @76 flag word on any selection, so that bit
+# is not part of the binding transform and the tool intentionally leaves it.
+SELECTION_BIT_OFFSET = 76
+SELECTION_BIT = 0x0004
+
 # The single native binding sample: 12 = 冲刀B时间, type code 1.
 NATIVE_EDIT = {'type': 'input_bind_empty', 'value_id': 12, 'value_type': 1,
                'value_name': '冲刀B时间'}
@@ -38,6 +52,16 @@ def samples():
 
 def profile_for(payload, edit):
     return dict(sha256=digest(payload), edits=[edit])
+
+
+def record_payload(path, window_id, record_index):
+    """Read one control payload out of a local .MCP capture (never committed)."""
+    from access_parser import AccessParser
+    from wnduser_records import parse_window
+    table = AccessParser(str(path)).parse_table('WndUser')
+    row = list(table['iID']).index(window_id)
+    blob = bytes(table['lbObjects'][row])
+    return parse_window(blob)['records'][record_index]['payload']
 
 
 class StrictDecodeTests(unittest.TestCase):
@@ -160,6 +184,80 @@ class BindEmptyTests(unittest.TestCase):
         self.assertEqual(once, again)
         with self.assertRaises(ArchiveError):
             bind_empty_payload(once, dict(NATIVE_EDIT))
+
+
+class BindEmptyType2Tests(unittest.TestCase):
+    """The type-2 host sample (#40 液压B时间) is a different postimage."""
+
+    TYPE2_EDIT = {'type': 'input_bind_empty', 'value_id': 245, 'value_type': 2,
+                  'value_name': '液压B时间'}
+
+    def setUp(self):
+        if not (TYPE2_PRE.exists() and TYPE2_POST.exists()):
+            raise unittest.SkipTest('type-2 native pair not present: %s' % TYPE2_DIR)
+        try:
+            import access_parser  # noqa: F401
+        except ImportError:
+            raise unittest.SkipTest('access-parser not installed')
+        self.pre = record_payload(TYPE2_PRE, WINDOW, RECORD)
+        self.host = record_payload(TYPE2_POST, WINDOW, RECORD)
+
+    def test_unbound_preimage_and_host_postimage(self):
+        self.assertEqual(len(self.pre), 375)
+        self.assertEqual(len(self.host), 385)
+        before = cdrawedit.decode_payload(self.pre)
+        after = cdrawedit.decode_payload(self.host)
+        self.assertEqual(before.at('m_dwNameId')[2], 0xFFFFFFFF)
+        self.assertEqual(before.at('m_strName')[2], '')
+        self.assertEqual(after.at('m_dwNameId')[2], 245)
+        self.assertEqual(after.at('m_dwType')[2], 2)
+        self.assertEqual(after.at('m_strName')[2], '液压B时间')
+
+    def test_native_pair_is_byte_exact_except_selection_bit(self):
+        result = patch_payload(self.pre, profile_for(self.pre, dict(self.TYPE2_EDIT)))
+        self.assertEqual(len(result), len(self.host))
+        differing = [i for i in range(len(result)) if result[i] != self.host[i]]
+        self.assertEqual(differing, [SELECTION_BIT_OFFSET])
+        pre_flag = struct.unpack_from('<H', self.pre, SELECTION_BIT_OFFSET)[0]
+        host_flag = struct.unpack_from('<H', self.host, SELECTION_BIT_OFFSET)[0]
+        tool_flag = struct.unpack_from('<H', result, SELECTION_BIT_OFFSET)[0]
+        self.assertEqual(tool_flag, pre_flag)
+        self.assertEqual(tool_flag ^ host_flag, SELECTION_BIT)
+
+    def test_postimage_members_match_host_sample(self):
+        result = patch_payload(self.pre, profile_for(self.pre, dict(self.TYPE2_EDIT)))
+        after = cdrawedit.decode_payload(result)
+        self.assertEqual(after.at('m_dwNameId')[2], 245)
+        self.assertEqual(after.at('m_dwType')[2], 2)
+        self.assertEqual(after.at('m_strName')[2], '液压B时间')
+        self.assertEqual(after.at('sub.m_dw04')[2], 0xFFFFFFFF)
+        self.assertEqual(after.at('sub.m_dw0c')[2], 0)
+        self.assertEqual(after.at('sub.m_dw10')[2], 0xFFFFFFFF)
+        host = cdrawedit.decode_payload(self.host)
+        for member in ('sub.m_dw04', 'sub.m_dw0c', 'sub.m_dw10'):
+            self.assertEqual(after.at(member)[2], host.at(member)[2])
+
+    def test_type_choice_only_changes_the_postimage(self):
+        # The unbound preimage does not encode the variable type, so the same
+        # payload can be bound as either; only the postimage differs, and the
+        # tool must follow the requested type rather than a fixed layout.
+        type1 = patch_payload(self.pre, profile_for(self.pre, dict(
+            self.TYPE2_EDIT, value_id=12, value_type=1, value_name='冲刀B时间')))
+        type2 = patch_payload(self.pre, profile_for(self.pre, dict(self.TYPE2_EDIT)))
+        after1 = cdrawedit.decode_payload(type1)
+        after2 = cdrawedit.decode_payload(type2)
+        self.assertEqual(after1.at('sub.m_dw0c')[2], 1)
+        self.assertEqual(after1.at('sub.m_dw10')[2], 0)
+        self.assertEqual(after2.at('sub.m_dw0c')[2], 0)
+        self.assertEqual(after2.at('sub.m_dw10')[2], 0xFFFFFFFF)
+        self.assertNotEqual(type1, type2)
+
+    def test_unsampled_type_is_rejected(self):
+        for value_type in (0, 3, 4, 0xFFFFFFFF):
+            edit = dict(self.TYPE2_EDIT)
+            edit['value_type'] = value_type
+            with self.subTest(value_type=value_type), self.assertRaises(ArchiveError):
+                patch_payload(self.pre, profile_for(self.pre, edit))
 
 
 class BindEmptyKindGateTests(unittest.TestCase):

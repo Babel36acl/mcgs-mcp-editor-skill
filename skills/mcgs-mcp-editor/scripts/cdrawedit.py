@@ -20,10 +20,15 @@ import struct
 HDR = bytes.fromhex('0100ffff00000900') + b'CDrawEdit'
 HDR_LEN = len(HDR)
 
-# Inner offsets of the two dwords inside m_baStream that a host rebind
-# clears.  These are parser-internal (relative to the m_baStream member
-# itself), so the caller never hardcodes a payload offset.
-STREAM_CLEARED = ((26, -1, 0), (50, 2, 0))
+# Inner dwords inside m_baStream that a native rebind rewrites, keyed by
+# variable type code: (inner offset, preimage as i32, postimage as i32).
+# Parser-internal offsets relative to the m_baStream member itself, so the
+# caller never hardcodes a payload offset.  Type 1 comes from the 12-07
+# sample (#41), type 2 from the 12-08 sample (#40); they differ.
+STREAM_BINDING = {
+    1: ((26, -1, 0), (50, 2, 0)),
+    2: ((46, 1, 0), (50, 2, -1)),
+}
 
 
 class DecodeError(ValueError):
