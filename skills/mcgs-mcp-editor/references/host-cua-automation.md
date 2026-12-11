@@ -12,7 +12,7 @@
 
 ## 调度侧：NAS → work_pc 的派发经验（实证）
 
-1. **通道与前置检查**：A2A `work_pc`（peer 在线探活）+ SSH（EasyTier）；开工前先核 A2A 健康、console 会话、McgsPro 安装路径与版本（R-03 实测：SSH OK → A2A OK → 版本 3.5.1 已装 → computer_use 可用，然后才派 GUI 任务）。
+1. **通道与前置检查**：A2A `work_pc`（peer 在线探活）+ SSH（EasyTier）；开工前先核 A2A 健康、console 会话、McgsPro 安装路径与版本（R-03 实测：SSH OK → A2A OK → 版本 3.5.1 已装 → computer_use 可用，然后才派 GUI 任务）。**通道约定（用户 2026-12-11 指示）：操作电脑一律走 A2A（work_pc agent + 其 CUA/computer_use 执行），不走 SSH 远程操控；SSH 仅限文件传输与无 GUI 的批处理。**
 2. **GUI 操作优先 computer_use**：卡片约定「优先用其 computer_use，失败则明确列出需要人工点哪几步」。实际全程 CUA daemon 自动完成，无人工介入。
 3. **进度心跳模式**：长 GUI 任务按中间状态回报（例：「已存 3002/3008/300A，3004 编辑中；开始拉取已完成文件做校验」），调度侧据此决策继续/等待/接管，而不是等一次性交付。
 4. **副本纪律**：所有编辑在独立副本上执行；生产 `.MCP` 只读（每轮开工重核实时哈希——生产件被宿主再保存过时基线要重锚，如捆扎机件 12-10 11:55 再保存后 sha 从 `56ede6b3…` 变 `2919240e…`，后续对照全部换基线）。

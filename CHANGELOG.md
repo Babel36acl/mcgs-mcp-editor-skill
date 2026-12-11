@@ -8,6 +8,7 @@
 
 - 新增 `skills/mcgs-mcp-editor/references/host-cua-automation.md`：执行侧提权模型（McgsPro `requireAdministrator` → 普通权限 `SendMessage`/`SendInput` 被 UIPI 拦截、全部交互经 CUA 高完整性 daemon；styles `*.ldb` 写入第二门槛；启动恢复提示选「否」）与调度侧实证（A2A 前置检查序列、computer_use 优先 + 人工步骤兜底、进度心跳模式、副本纪律与基线重锚、逐样本截图+表达式回读验收、证据缺口如实标注），附失败模式/根因/处置表。CUA daemon 调用机制标注出处为 work_pc 侧会话（`20261210_115255_ce12c073`），本页只记已证结论。
 - `SKILL.md` 按任务读取表 +1 行入口。
+- 通道约定固化：操作宿主电脑一律走 A2A（work_pc agent + 其 CUA/computer_use），不走 SSH 远程操控；SSH 仅限文件传输与无 GUI 批处理。
 
 ## 0.5.7 — 2026-12-11
 
