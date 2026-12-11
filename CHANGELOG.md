@@ -2,6 +2,15 @@
 
 本项目的版本线跟随**已查证的格式事实与门禁**，不跟随功能数量。每条变更注明证据层级；未验证的内容不进 `已支持`。
 
+## 0.5.7 — 2026-12-11
+
+### 文档：动画语料、容器结构与纯文件写回（REA s05–s07 轮次沉淀）
+
+- 新增 `skills/mcgs-mcp-editor/references/animation-kinds.md`：8 种动画 kind（0x3002–0x300A）已证语料（GUI 原生 6×3 + harvest 存量）、容器长度分帧结构发现（0x503a/Component：基块→基块尾→u32 count|count×(kind|u16 len|payload)，91/91+150/150 边界显式外生）、逐实例独立锚定的解码纪律（自证循环已被否决并废弃）、48 条 UNVERIFIED 登记与 0x5013 取证开放项。
+- 新增 `skills/mcgs-mcp-editor/references/container-writeback.md`：Jet4 纯文件写回能力（13/13 套件 188 断言、等长/变长逐字节复现宿主保存）、七轮独立审查沉淀的发布纪律（O_TMPFILE 匿名 inode + os.link 原子排他提交 + 提交后整镜像读回 + 期望镜像独立导出）、§6 宿主验收步骤（未执行，唯一缺口）与宿主 GUI 自动化环境要点（管理员权限/UIPI、styles ldb 写入、启动恢复提示选「否」）。
+- `SKILL.md` 按任务读取表补两行入口；`references/capabilities.md` 维护基线更新为 2026-12-11，能力表补 s05 解码与 s07 写回两行（注明工具留在 REA 工作区、不随技能分发）。
+- 附带：`feat/input-bind-empty` 分支（input_bind_empty 0x5025 空输入绑定）已推送远端，与 work_pc 侧提交对齐。
+
 ## 0.5.6 — 2026-11-30
 
 ### 通道 CSV 工具增强

@@ -18,6 +18,8 @@ description: "解析、审查和编辑 MCGS Pro 的 Access 格式 MCP 工程副�
 | 按钮文字/事件、损坏排查、历史宿主反馈 | [验收及损坏复盘](references/acceptance.md) |
 | 变量记录、ID 分配、类型与绑定取证 | [变量 ID 与原生对照](references/variable-ids.md) |
 | 新工程、设备通道、点表装配 | [通道加载与验证边界](references/device-channels.md) |
+| 动画体、子对象边界、8 kind 语料 | [动画语料与容器结构](references/animation-kinds.md) |
+| 纯文件写回、发布纪律、宿主验收缺口 | [Jet4 写回与发布](references/container-writeback.md) |
 
 ## 解析与修改
 
